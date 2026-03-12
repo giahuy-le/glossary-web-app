@@ -1,4 +1,4 @@
-# Glossary Runner Web
+# Glossary Tool Web
 
 A web-based tool to generate a finalized glossary file from a CSV input using a multi-phase processing pipeline with AI refinement.
 
