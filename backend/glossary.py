@@ -650,7 +650,7 @@ def safe_request(url, headers, payload, max_retries=RETRY_LIMIT, delay=RETRY_DEL
     return None
 
 def chat_completion(messages, model=None):
-    url = f"{BASE_URL}"
+    url = f"{BASE_URL}/responses"
     headers = {"Authorization": f"Bearer {API_KEY}", "Content-Type": "application/json"}
     payload = {"model": (model or MODEL), "messages": messages}
     return safe_request(url, headers, payload)
