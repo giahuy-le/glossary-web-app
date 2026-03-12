@@ -64,3 +64,35 @@ def debug_log(run_id: str):
         raise HTTPException(status_code=404, detail="Log not found.")
 
     return {"log": Path(log_path).read_text(encoding="utf-8")}
+
+@router.get("/test-ai")
+def test_ai():
+    from app.services.run_service import RUN_STORE
+    import requests
+    import os
+
+    base_url = os.getenv("BASE_URL")
+    api_key = os.getenv("API_KEY")
+
+    url = f"{base_url}/chat/completions"
+
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+    }
+
+    payload = {
+        "model": os.getenv("MODEL", "gpt-5.1"),
+        "messages": [
+            {"role": "user", "content": "Say hello in JSON format."}
+        ],
+    }
+
+    try:
+        r = requests.post(url, headers=headers, json=payload, timeout=30)
+        return {
+            "status_code": r.status_code,
+            "response": r.text[:500]
+        }
+    except Exception as e:
+        return {"error": str(e)}
