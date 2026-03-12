@@ -49,3 +49,18 @@ def download_output(run_id: str):
         )
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
+
+@router.get("/{run_id}/debug-log")
+def debug_log(run_id: str):
+    from app.services.run_service import RUN_STORE
+    from pathlib import Path
+
+    run_data = RUN_STORE.get(run_id)
+    if not run_data:
+        raise HTTPException(status_code=404, detail="Run not found.")
+
+    log_path = run_data.get("log_path")
+    if not log_path or not Path(log_path).exists():
+        raise HTTPException(status_code=404, detail="Log not found.")
+
+    return {"log": Path(log_path).read_text(encoding="utf-8")}
