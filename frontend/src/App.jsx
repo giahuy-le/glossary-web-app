@@ -44,9 +44,6 @@ function App() {
         <header className="page-header">
           <div>
             <h1>Glossary Tool</h1>
-            <p className="page-subtitle">
-              Upload a CSV file, review the detected input count, then run glossary generation.
-            </p>
           </div>
 
           <div className="header-right">
