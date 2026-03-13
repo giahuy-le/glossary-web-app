@@ -388,3 +388,13 @@ input:disabled {
     width: 100%;
   }
 }
+
+.upload-dropzone.drag-active {
+  border-color: #2563eb;
+  background: linear-gradient(180deg, #eff6ff, #e0f2fe);
+  transform: scale(1.01);
+}
+
+.upload-dropzone.drag-active .upload-title {
+  color: #1d4ed8;
+}
