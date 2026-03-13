@@ -246,15 +246,44 @@ def generate_ngrams_from_segment(tokens, max_n=3):
             yield tokens[i:i+n]
 
 def get_message_content(api_json) -> str:
+    if not isinstance(api_json, dict):
+        return ""
+
+    # Nếu backend/proxy có trả convenience field này thì dùng luôn
+    txt = api_json.get("output_text")
+    if isinstance(txt, str) and txt.strip():
+        return txt.strip()
+
+    # Parse chuẩn theo shape của Responses
+    parts = []
+    for item in api_json.get("output", []) or []:
+        if not isinstance(item, dict):
+            continue
+        if item.get("type") != "message":
+            continue
+
+        for part in item.get("content", []) or []:
+            if not isinstance(part, dict):
+                continue
+            if part.get("type") == "output_text" and part.get("text"):
+                parts.append(str(part["text"]))
+
+    if parts:
+        return "".join(parts).strip()
+
+    # fallback tương thích ngược nếu sau này vẫn cần đọc chat/completions
     try:
         ch0 = api_json.get("choices", [{}])[0]
         msg = ch0.get("message", {})
-        if isinstance(msg, dict) and msg.get("content"):
-            return str(msg["content"]).strip()
+        if isinstance(msg, dict):
+            content = msg.get("content")
+            if isinstance(content, str) and content.strip():
+                return content.strip()
         if ch0.get("text"):
             return str(ch0["text"]).strip()
     except Exception:
         pass
+
     return ""
 
 def _term_regex(term: str):
@@ -651,8 +680,29 @@ def safe_request(url, headers, payload, max_retries=RETRY_LIMIT, delay=RETRY_DEL
 
 def chat_completion(messages, model=None):
     url = f"{BASE_URL}/responses"
-    headers = {"Authorization": f"Bearer {API_KEY}", "Content-Type": "application/json"}
-    payload = {"model": (model or MODEL), "messages": messages}
+    headers = {
+        "Authorization": f"Bearer {API_KEY}",
+        "Content-Type": "application/json",
+    }
+
+    payload = {
+        "model": model or MODEL,
+        "input": [
+            {
+                "type": "message",
+                "role": m["role"],
+                "content": [
+                    {
+                        "type": "input_text",
+                        "text": str(m["content"])
+                    }
+                ],
+            }
+            for m in messages
+        ],
+        "text": {"format": {"type": "text"}},
+    }
+
     return safe_request(url, headers, payload)
 
 # --------------------------
@@ -718,7 +768,6 @@ def ai_classify_with_context(all_terms, contexts_cache):
 
     Need Recheck:
     - Use only when it could be a valid stand-alone label but context is insufficient/ambiguous.
-    - If unsure between Keep and Need Recheck, choose Need Recheck (not Keep).
 
     Return JSON array ONLY, one object per term:
     [
@@ -854,13 +903,16 @@ def run_phase3(df_norm, texts):
     df_candidates = df_norm.copy()
 
     if df_candidates.empty:
+        if OUTPUT_TAG_COLUMN and "tag" not in df_candidates.columns:
+            df_candidates["tag"] = pd.Series(dtype="object")
+
         cols = ["term", "freq", "context"]
         if OUTPUT_TAG_COLUMN:
             cols = ["term", "freq", "tag", "context"]
-        df_candidates = df_candidates[cols]
-        df_candidates.to_csv(OUTPUT_PHASE3, index=False, encoding="utf-8-sig")
-        print("[Done] Phase 3 skipped (no candidates).")
-        return df_candidates
+
+        df_final = df_candidates.reindex(columns=cols).copy()
+        df_final.to_csv(OUTPUT_PHASE3, index=False, encoding="utf-8-sig")
+        return df_final
 
     # --- Prepare terms & contexts ---
     all_terms = list(df_candidates["term"].astype(str))
