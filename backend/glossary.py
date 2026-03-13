@@ -768,6 +768,7 @@ def ai_classify_with_context(all_terms, contexts_cache):
 
     Need Recheck:
     - Use only when it could be a valid stand-alone label but context is insufficient/ambiguous.
+    - If unsure between Keep and Need Recheck, choose Need Recheck (not Keep).
 
     Return JSON array ONLY, one object per term:
     [
