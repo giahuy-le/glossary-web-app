@@ -15,9 +15,7 @@ Phases:
    * Pass 2 (no context): gắn tag Keep/Need Recheck/Remove cho các term bị loại ở Pass 1
 
 Outputs:
-    - Glossary_Phase1.csv
-    - Glossary_Normalized.csv
-    - Glossary_Final.csv  (columns: term,freq,tag,context)
+    - glossary_output_{id}.csv
 """
 
 import os
