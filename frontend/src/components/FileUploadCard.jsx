@@ -8,6 +8,7 @@ function FileUploadCard({ onUploaded, onStarted, onResetRunState, currentRun }) 
   const [uploadResult, setUploadResult] = useState(null);
   const [isUploading, setIsUploading] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
   const [error, setError] = useState("");
 
   const isRunning = currentRun?.status === "running";
@@ -15,9 +16,7 @@ function FileUploadCard({ onUploaded, onStarted, onResetRunState, currentRun }) 
   const isRunActive = isRunning || isCompleted;
 
   const handleAutoUpload = async (file) => {
-    if (!file) {
-      return;
-    }
+    if (!file) return;
 
     try {
       setIsUploading(true);
@@ -27,9 +26,7 @@ function FileUploadCard({ onUploaded, onStarted, onResetRunState, currentRun }) 
       const result = await uploadCsv(file);
       setUploadResult(result);
 
-      if (onUploaded) {
-        onUploaded(result);
-      }
+      if (onUploaded) onUploaded(result);
     } catch (err) {
       setError(err.message || "Upload failed.");
     } finally {
@@ -37,16 +34,15 @@ function FileUploadCard({ onUploaded, onStarted, onResetRunState, currentRun }) 
     }
   };
 
-  const handleFileChange = async (event) => {
-    const file = event.target.files?.[0] || null;
+  const handleFileSelected = async (file) => {
+    if (!file) return;
 
-    if (!file) {
+    if (!file.name.toLowerCase().endsWith(".csv")) {
+      setError("Only CSV files are allowed.");
       return;
     }
 
-    if (onResetRunState) {
-      onResetRunState();
-    }
+    if (onResetRunState) onResetRunState();
 
     setSelectedFile(file);
     setUploadResult(null);
@@ -55,25 +51,42 @@ function FileUploadCard({ onUploaded, onStarted, onResetRunState, currentRun }) 
     await handleAutoUpload(file);
   };
 
-  const handleConfirmRun = async () => {
-    if (!uploadResult?.run_id) {
-      setError("No run is available to start.");
-      return;
-    }
+  const handleInputChange = async (event) => {
+    const file = event.target.files?.[0] || null;
+    await handleFileSelected(file);
+  };
 
-    if (isRunActive) {
-      return;
-    }
+  const handleDrop = async (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setIsDragging(false);
+
+    if (isRunning) return;
+
+    const file = event.dataTransfer.files?.[0] || null;
+    await handleFileSelected(file);
+  };
+
+  const handleDragOver = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!isRunning) setIsDragging(true);
+  };
+
+  const handleDragLeave = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setIsDragging(false);
+  };
+
+  const handleConfirmRun = async () => {
+    if (!uploadResult?.run_id) return;
+    if (isRunActive) return;
 
     try {
       setIsStarting(true);
-      setError("");
-
       const startedRun = await startRun(uploadResult.run_id);
-
-      if (onStarted) {
-        onStarted(startedRun);
-      }
+      if (onStarted) onStarted(startedRun);
     } catch (err) {
       setError(err.message || "Failed to start run.");
     } finally {
@@ -81,23 +94,9 @@ function FileUploadCard({ onUploaded, onStarted, onResetRunState, currentRun }) 
     }
   };
 
-  const handlePickAnotherFile = () => {
-    if (isRunning) {
-      return;
-    }
-
-    if (onResetRunState) {
-      onResetRunState();
-    }
-
-    setSelectedFile(null);
-    setUploadResult(null);
-    setError("");
-
-    if (inputRef.current) {
-      inputRef.current.value = "";
-      inputRef.current.click();
-    }
+  const handlePickFile = () => {
+    if (isRunning) return;
+    inputRef.current?.click();
   };
 
   return (
@@ -106,74 +105,74 @@ function FileUploadCard({ onUploaded, onStarted, onResetRunState, currentRun }) 
         <div>
           <h2>Upload CSV</h2>
           <p className="muted-text">
-            Choose a CSV file. The system will automatically check and count the input strings.
+            Drag & drop your CSV file here, or click to select.
           </p>
         </div>
       </div>
 
-      <div className="upload-panel">
-        <label className={`upload-dropzone ${isRunning ? "disabled" : ""}`}>
-          <input
-            ref={inputRef}
-            type="file"
-            accept=".csv"
-            onChange={handleFileChange}
-            disabled={isRunning}
-            className="file-input"
-          />
-          <span className="upload-title">
-            {isUploading ? "Checking file..." : "Click to choose a CSV file"}
-          </span>
-          <span className="upload-hint">
-            {selectedFile ? selectedFile.name : "Only .csv files are supported"}
-          </span>
-        </label>
+      <div
+        className={`upload-dropzone ${isDragging ? "drag-active" : ""} ${
+          isRunning ? "disabled" : ""
+        }`}
+        onClick={handlePickFile}
+        onDrop={handleDrop}
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+      >
+        <input
+          ref={inputRef}
+          type="file"
+          accept=".csv"
+          onChange={handleInputChange}
+          disabled={isRunning}
+          className="file-input"
+        />
 
-        {selectedFile && (
-          <div className="file-meta-grid">
-            <div className="meta-item">
-              <span className="meta-label">Selected file</span>
-              <span className="meta-value">{selectedFile.name}</span>
-            </div>
+        <span className="upload-title">
+          {isUploading
+            ? "Checking file..."
+            : isDragging
+            ? "Drop file here"
+            : "Drag & Drop CSV file here"}
+        </span>
 
-            {uploadResult && (
-              <>
-                <div className="meta-item">
-                  <span className="meta-label">Input strings</span>
-                  <span className="meta-value">{uploadResult.input_count}</span>
-                </div>
-
-                <div className="meta-item">
-                  <span className="meta-label">Status</span>
-                  <span className="meta-value">{currentRun?.status || uploadResult.status}</span>
-                </div>
-              </>
-            )}
-          </div>
-        )}
-
-        <div className="action-row">
-          <button
-            type="button"
-            className="secondary-button"
-            onClick={handlePickAnotherFile}
-            disabled={isRunning}
-          >
-            Change file
-          </button>
-
-          <button
-            type="button"
-            className="primary-button"
-            onClick={handleConfirmRun}
-            disabled={!uploadResult || isStarting || isUploading || isRunActive}
-          >
-            {isStarting ? "Starting..." : isRunActive ? "Run Started" : "Run"}
-          </button>
-        </div>
-
-        {error && <div className="alert alert-error">{error}</div>}
+        <span className="upload-hint">
+          {selectedFile ? selectedFile.name : "or click to browse"}
+        </span>
       </div>
+
+      {uploadResult && (
+        <div className="file-meta-grid">
+          <div className="meta-item">
+            <span className="meta-label">Input strings</span>
+            <span className="meta-value">{uploadResult.input_count}</span>
+          </div>
+
+          <div className="meta-item">
+            <span className="meta-label">Status</span>
+            <span className="meta-value">
+              {currentRun?.status || uploadResult.status}
+            </span>
+          </div>
+        </div>
+      )}
+
+      <div className="action-row top-gap">
+        <button
+          type="button"
+          className="primary-button"
+          onClick={handleConfirmRun}
+          disabled={!uploadResult || isStarting || isUploading || isRunActive}
+        >
+          {isStarting
+            ? "Starting..."
+            : isRunActive
+            ? "Run Started"
+            : "Confirm Run"}
+        </button>
+      </div>
+
+      {error && <div className="alert alert-error top-gap">{error}</div>}
     </section>
   );
 }
